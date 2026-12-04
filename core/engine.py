@@ -21,8 +21,8 @@ class EngineError(Exception):
 
 
 def compile_cobol(cobol_path: str, workdir: str) -> str:
-    cobol_path = os.path.abspath(cobol_path)
     """Compile COBOL source with GnuCOBOL. Returns path to the executable."""
+    cobol_path = os.path.abspath(cobol_path)
     exe = os.path.join(workdir, "cobol_prog")
     env = dict(os.environ, LD_LIBRARY_PATH=COB_LIB)
     r = subprocess.run(
