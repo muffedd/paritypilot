@@ -1,0 +1,16 @@
+{
+  "note": "Recorded Gemini 2.5 Flash session for deterministic demos. Execution (GnuCOBOL + Python runs) and the diff are always live; only these LLM responses are replayed, and the UI labels that.",
+  "translate": {
+    "explanation": "A payroll batch job: it reads fixed-width employee records (id, name, hours worked, hourly rate), computes gross pay, a flat 10% tax and net pay per employee, writes one report line per employee, and displays headcount plus total net pay.",
+    "paragraphs": [
+      {"name": "MAIN-PARA", "lines": "45-59", "explanation": "Opens the employee and report files, reads every record until end-of-file, then writes totals and closes both files."},
+      {"name": "PROCESS-EMPLOYEE", "lines": "61-73", "explanation": "Computes gross (hours x rate, ROUNDED), tax (10% of gross, ROUNDED) and net pay, accumulates totals, and writes the formatted report line."},
+      {"name": "WRITE-TOTALS", "lines": "75-77", "explanation": "Displays the employee count and the accumulated total net pay."}
+    ],
+    "python_code": "# Translated from payroll.cob - attempt 1 (naive floats, Python round()).\n# NOTE: round() uses banker's rounding, COBOL ROUNDED is round-half-up.\n\ndef main():\n    total_net = 0.0\n    count = 0\n    with open(\"employees.dat\") as f, open(\"report_python.txt\", \"w\") as out:\n        for line in f:\n            emp_id = line[0:5]\n            name = line[6:26]\n            hours = int(line[27:30])\n            rate = int(line[31:36]) / 100.0\n            gross = round(hours * rate, 2)\n            tax = round(gross * 0.10, 2)\n            net = gross - tax\n            total_net += net\n            count += 1\n            out.write(f\"{emp_id} {name} {gross:8.2f} {tax:8.2f} {net:8.2f}\\n\")\n    print(f\"EMPLOYEES: {count}\")\n    print(f\"TOTAL NET: {total_net:.2f}\")\n\nmain()\n"
+  },
+  "repair": {
+    "diagnosis": "Attempt 1 used Python round() (banker's rounding, float) where COBOL ROUNDED is round-half-up on decimal data; E0003's tax of 149.985 exposed the half-cent difference.",
+    "python_code": "# Translated from payroll.cob - attempt 2 (repaired after parity diff).\n# Repair: decimal arithmetic with ROUND_HALF_UP to match COBOL ROUNDED.\n\nfrom decimal import Decimal, ROUND_HALF_UP\n\nCENTS = Decimal(\"0.01\")\n\ndef main():\n    total_net = Decimal(\"0\")\n    count = 0\n    with open(\"employees.dat\") as f, open(\"report_python.txt\", \"w\") as out:\n        for line in f:\n            emp_id = line[0:5]\n            name = line[6:26]\n            hours = Decimal(line[27:30])\n            rate = Decimal(line[31:36]) / Decimal(100)\n            gross = (hours * rate).quantize(CENTS, rounding=ROUND_HALF_UP)\n            tax = (gross * Decimal(\"0.10\")).quantize(CENTS, rounding=ROUND_HALF_UP)\n            net = gross - tax\n            total_net += net\n            count += 1\n            out.write(f\"{emp_id} {name} {gross:8.2f} {tax:8.2f} {net:8.2f}\\n\")\n    print(f\"EMPLOYEES: {count}\")\n    print(f\"TOTAL NET: {total_net:.2f}\")\n\nmain()\n"
+  }
+}
